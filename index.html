@@ -27,7 +27,7 @@ h1{font:900 clamp(30px,min(10vh,7vw),104px)/1.05 Montserrat,sans-serif;text-tran
 button:focus-visible,a:focus-visible{outline:3px solid #7fe3ff;outline-offset:2px}
 /* экран видео */
 #screen{position:fixed;inset:0;z-index:10;background:radial-gradient(circle at 50% 30%,#e5192d,var(--red) 45%,var(--dark));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px}
-#big{font:900 min(42vw,42vh)/1 Montserrat,sans-serif;color:var(--gold);text-shadow:0 8px 0 var(--dark);animation:grow 1.2s cubic-bezier(.2,1.4,.4,1) both}
+#big{font:900 min(42vw,42vh)/1 Montserrat,sans-serif;color:var(--gold);text-shadow:0 8px 0 var(--dark);animation:grow 1s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes grow{from{transform:scale(.15) rotate(-12deg);opacity:0}60%,to{transform:none;opacity:1}}
 #panel{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
 .frame{position:relative;padding:12px;border-radius:26px;background:var(--candy);box-shadow:0 10px 0 rgba(0,0,0,.3);width:min(94vw,calc((100vh - 270px) * 16 / 9),1180px)}
@@ -124,6 +124,7 @@ function spin() {
   spinning = true;
   $('spin').disabled = $('reset').disabled = true;
   const win = free[Math.floor(Math.random() * free.length)];
+  preload(win); // видео грузится, пока идёт розыгрыш
   const path = spiral();
   const steps = TOTAL + path.indexOf(win); // полный круг и до выбранной
   let i = 0;
@@ -155,10 +156,24 @@ function finish(n) {
   }, 160);
 }
 
+let preloaded = 0;
+function embedUrl(n, auto) {
+  const [id, start] = DATA[n - 1];
+  return `https://www.youtube-nocookie.com/embed/${id}?start=${start}&autoplay=${auto}&rel=0&playsinline=1&enablejsapi=1`;
+}
+function preload(n) { preloaded = n; player.src = embedUrl(n, 0); }
+function tryPlay(k) {
+  if (screenEl.hidden || $('panel').hidden) return;
+  try { player.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: '' }), '*'); } catch (e) {}
+  if (k < 5) setTimeout(() => tryPlay(k + 1), 700);
+}
+
 function open(n) {
-  close();
+  clearTimeout(timer);
   const [id, start, title] = DATA[n - 1];
+  if (preloaded !== n) preload(n);
   screenEl.hidden = false;
+  $('panel').hidden = true;
   $('big').hidden = false;
   $('big').textContent = n;
   timer = setTimeout(() => {
@@ -167,13 +182,14 @@ function open(n) {
     $('badge').textContent = n;
     $('title').textContent = title;
     $('yt').href = `https://www.youtube.com/watch?v=${id}&t=${start}s`;
-    player.src = `https://www.youtube-nocookie.com/embed/${id}?start=${start}&autoplay=1&rel=0&playsinline=1`;
-  }, 1900);
+    tryPlay(0);
+  }, 1500);
 }
 
 function close() {
   clearTimeout(timer);
   player.src = 'about:blank';
+  preloaded = 0;
   $('panel').hidden = true;
   screenEl.hidden = true;
 }
